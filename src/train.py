@@ -5,7 +5,7 @@ import torch.nn as nn
 from tqdm.auto import tqdm
 
 from src.data.caption_dataloader import get_loaders
-from src.models.decoder import Decoder
+from src.utils.decoder import Decoder
 
 EPOCHS = 20
 LR = 4e-4

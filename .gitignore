@@ -3,3 +3,4 @@ __pycache__
 data/feature_maps
 data/flickr8k
 data/vocab.json
+data/decoder.pt

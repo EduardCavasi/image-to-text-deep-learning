@@ -48,3 +48,19 @@ class Decoder(nn.Module):
             alphas[:, t] = a
 
         return logits, alphas
+
+    @torch.no_grad()
+    def generate(self, feats, sos, max_len=20):
+        mean = feats.mean(1)
+        h, c = torch.tanh(self.init_h(mean)), torch.tanh(self.init_c(mean))
+
+        word = torch.full((feats.size(0),), sos, dtype=torch.long, device=feats.device)
+        out = []
+        for _ in range(max_len):
+            z, _ = self.att(feats, h)
+            z = torch.sigmoid(self.beta(h)) * z
+            h, c = self.lstm(torch.cat([self.embed(word), z], dim=1), (h, c))
+            word = self.out(h).argmax(1)
+            out.append(word)
+
+        return torch.stack(out, 1)
