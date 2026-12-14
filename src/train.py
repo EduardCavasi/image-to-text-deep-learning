@@ -12,7 +12,7 @@ LR = 4e-4
 CLIP = 5.0
 ALPHA_C = 1.0
 CKPT = "data/decoder.pt"
-
+PATIENCE = 3
 
 def run_epoch(model, loader, criterion, device, desc, optimizer=None):
     training = optimizer is not None
@@ -64,7 +64,8 @@ def main():
     print()
 
     best_val = float("inf")
-
+    current_patience = 0
+    
     for epoch in range(1, EPOCHS + 1):
         tag = f"Epoch {epoch}/{EPOCHS}"
         train_loss = run_epoch(model, train_loader, criterion, device, f"{tag} train", optimizer)
@@ -74,6 +75,11 @@ def main():
         if saved:
             best_val = val_loss
             torch.save(model.state_dict(), CKPT)
+            current_patience = 0
+        else:
+            current_patience += 1
+            if current_patience >= PATIENCE:
+                epoch = EPOCHS + 1
 
         print(
             f"{tag}: "

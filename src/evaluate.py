@@ -10,6 +10,17 @@ from src.utils.decoder import Decoder
 from src.utils.tokenizer import Vocabulary, tokenize
 
 CKPT = "data/decoder.pt"
+BEAM = 3
+
+
+def predict(model, vocab, feats, device):
+    sos, eos = vocab.word2idx["<SOS>"], vocab.word2idx["<EOS>"]
+    feats = feats.to(device)
+    if BEAM == 1:
+        ids = model.generate(feats, sos).tolist()
+    else:
+        ids = [model.beam_search(f.unsqueeze(0), sos, eos, BEAM) for f in feats]
+    return [vocab.decode(row) for row in ids]
 
 
 def evaluate(model, vocab, split, device, batch_size=64):
@@ -26,11 +37,8 @@ def evaluate(model, vocab, split, device, batch_size=64):
     model.eval()
     hyps = []
     for i in range(0, len(feats), batch_size):
-        ids = model.generate(
-            feats[i:i + batch_size].to(device),
-            vocab.word2idx["<SOS>"]
-        )
-        hyps.extend(vocab.decode(row.tolist()).split() for row in ids)
+        captions = predict(model, vocab, feats[i:i + batch_size], device)
+        hyps.extend(c.split() for c in captions)
 
     return {
         f"BLEU-{n}": corpus_bleu(refs, hyps, weights=(1 / n,) * n)
@@ -51,8 +59,7 @@ def show_random(model, vocab, split, device):
     refs = [sample[f"caption_{i}"] for i in range(5)]
 
     model.eval()
-    ids = model.generate(feats[idx:idx + 1].to(device), vocab.word2idx["<SOS>"])
-    pred = vocab.decode(ids[0].tolist())
+    pred = predict(model, vocab, feats[idx:idx + 1], device)[0]
 
     print(f"Image {idx} ({split})")
     for i, ref in enumerate(refs, 1):

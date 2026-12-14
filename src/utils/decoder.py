@@ -64,3 +64,41 @@ class Decoder(nn.Module):
             out.append(word)
 
         return torch.stack(out, 1)
+
+    @torch.no_grad()
+    def beam_search(self, feats, sos, eos, beam=3, max_len=20):
+        # feats shape (1, 49, 2048), returns list of token ids
+        feats = feats.expand(beam, -1, -1)
+        mean = feats.mean(1)
+        h, c = torch.tanh(self.init_h(mean)), torch.tanh(self.init_c(mean))
+
+        words = torch.full((beam,), sos, dtype=torch.long, device=feats.device)
+        scores = feats.new_full((beam,), float("-inf"))
+        scores[0] = 0
+        seqs = words.new_zeros(beam, 0)
+        done = []
+
+        for _ in range(max_len):
+            z, _ = self.att(feats, h)
+            z = torch.sigmoid(self.beta(h)) * z
+            h, c = self.lstm(torch.cat([self.embed(words), z], dim=1), (h, c))
+            logp = self.out(h).log_softmax(1)
+
+            vocab_size = logp.size(1)
+            scores, idx = (scores.unsqueeze(1) + logp).view(-1).topk(beam)
+            beam_idx, words = idx // vocab_size, idx % vocab_size
+            h, c = h[beam_idx], c[beam_idx]
+            seqs = torch.cat([seqs[beam_idx], words.unsqueeze(1)], dim=1)
+
+            ended = (words == eos) & scores.isfinite()
+            for i in ended.nonzero().flatten().tolist():
+                done.append((scores[i].item() / seqs.size(1), seqs[i].tolist()))
+            scores = scores.masked_fill(ended, float("-inf"))
+
+            if len(done) >= beam or not scores.isfinite().any():
+                break
+
+        if not done:
+            done = [(scores[0].item(), seqs[0].tolist())]
+
+        return max(done, key=lambda x: x[0])[1]
