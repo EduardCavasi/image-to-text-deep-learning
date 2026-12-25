@@ -67,6 +67,7 @@ def main():
     current_patience = 0
     
     for epoch in range(1, EPOCHS + 1):
+        stop = False
         tag = f"Epoch {epoch}/{EPOCHS}"
         train_loss = run_epoch(model, train_loader, criterion, device, f"{tag} train", optimizer)
         val_loss = run_epoch(model, val_loader, criterion, device, f"{tag} val  ")
@@ -78,8 +79,7 @@ def main():
             current_patience = 0
         else:
             current_patience += 1
-            if current_patience >= PATIENCE:
-                epoch = EPOCHS + 1
+            stop = current_patience >= PATIENCE
 
         print(
             f"{tag}: "
@@ -87,6 +87,9 @@ def main():
             f"val {val_loss:.3f} (ppl {math.exp(val_loss):.1f})"
             f"{' | saved' if saved else ''}\n"
         )
+
+        if stop: 
+            break
 
 
 if __name__ == "__main__":

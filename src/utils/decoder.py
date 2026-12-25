@@ -86,7 +86,7 @@ class Decoder(nn.Module):
 
             vocab_size = logp.size(1)
             scores, idx = (scores.unsqueeze(1) + logp).view(-1).topk(beam)
-            beam_idx, words = idx // vocab_size, idx % vocab_size
+            beam_idx, words = idx // vocab_size, idx % vocab_size # beam with highest scores, new word idx for each 
             h, c = h[beam_idx], c[beam_idx]
             seqs = torch.cat([seqs[beam_idx], words.unsqueeze(1)], dim=1)
 
