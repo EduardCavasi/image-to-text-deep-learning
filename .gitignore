@@ -4,3 +4,4 @@ data/feature_maps
 data/flickr8k
 data/vocab.json
 data/decoder.pt
+data/transformer_decoder.pt

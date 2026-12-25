@@ -8,12 +8,15 @@ from src.data.caption_dataloader import get_loaders
 from src.utils.transformer_decoder import TransformerDecoder
 
 EPOCHS = 20
-LR = 1e-4
+LR = 3e-4
+WARMUP = 0.05
 CLIP = 5.0
+WEIGHT_DECAY = 0.1
+LABEL_SMOOTHING = 0.1
 CKPT = "data/transformer_decoder.pt"
-PATIENCE = 3
+PATIENCE = 5
 
-def run_epoch(model, loader, criterion, device, desc, optimizer=None):
+def run_epoch(model, loader, criterion, device, desc, optimizer=None, scheduler=None):
     training = optimizer is not None
     model.train(training)
     total, n = 0.0, 0
@@ -32,6 +35,7 @@ def run_epoch(model, loader, criterion, device, desc, optimizer=None):
                 loss.backward()
                 nn.utils.clip_grad_norm_(model.parameters(), CLIP)
                 optimizer.step()
+                scheduler.step()
 
             total += loss.item()
             n += 1
@@ -47,7 +51,11 @@ def main():
 
     model = TransformerDecoder(len(vocab)).to(device)
     criterion = nn.CrossEntropyLoss(ignore_index=vocab.word2idx["<PAD>"])
-    optimizer = torch.optim.Adam(model.parameters(), lr=LR)
+    train_criterion = nn.CrossEntropyLoss(ignore_index=vocab.word2idx["<PAD>"], label_smoothing=LABEL_SMOOTHING)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, LR, total_steps=EPOCHS * len(train_loader), pct_start=WARMUP, cycle_momentum=False
+    )
 
     print("Device:", device)
     print("Vocab size:", len(vocab))
@@ -55,7 +63,7 @@ def main():
     print("Val samples:", len(val_loader.dataset), f"({len(val_loader)} batches)")
     print("Batch size:", train_loader.batch_size)
     print("Parameters:", sum(p.numel() for p in model.parameters()))
-    print(f"Epochs: {EPOCHS} | lr: {LR} | clip: {CLIP}")
+    print(f"Epochs: {EPOCHS} | lr: {LR} | clip: {CLIP} | weight_decay: {WEIGHT_DECAY}")
     print("Checkpoint:", CKPT)
     print()
 
@@ -65,7 +73,7 @@ def main():
     for epoch in range(1, EPOCHS + 1):
         stop = False
         tag = f"Epoch {epoch}/{EPOCHS}"
-        train_loss = run_epoch(model, train_loader, criterion, device, f"{tag} train", optimizer)
+        train_loss = run_epoch(model, train_loader, train_criterion, device, f"{tag} train", optimizer, scheduler)
         val_loss = run_epoch(model, val_loader, criterion, device, f"{tag} val  ")
 
         saved = val_loss < best_val

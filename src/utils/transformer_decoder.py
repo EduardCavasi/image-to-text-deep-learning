@@ -2,7 +2,7 @@ import torch.nn as nn
 import torch
 
 class TransformerDecoder(nn.Module):
-    def __init__(self, vocab_size, feat_dim=2048, emb=512, heads=8, layers=3, dropout=0.1, max_len=64):
+    def __init__(self, vocab_size, feat_dim=2048, emb=512, heads=8, layers=2, dropout=0.3, max_len=64):
         super().__init__()
         self.d_model = emb
         self.encoder_dim = feat_dim
@@ -39,6 +39,9 @@ class TransformerDecoder(nn.Module):
 
         self.drop = nn.Dropout(dropout)
         self.out = nn.Linear(self.d_model, vocab_size)
+
+        nn.init.normal_(self.embed.weight, std=0.02)
+        self.out.weight = self.embed.weight
 
     def encode(self, feats):
         feats = self.projection(feats)
